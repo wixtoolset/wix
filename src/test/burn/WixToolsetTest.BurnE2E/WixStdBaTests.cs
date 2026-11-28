@@ -3,6 +3,7 @@
 namespace WixToolsetTest.BurnE2E
 {
     using WixTestTools;
+    using Xunit;
     using Xunit.Abstractions;
 
     public class WixStdBaTests : BurnE2ETests
@@ -87,6 +88,16 @@ namespace WixToolsetTest.BurnE2E
             bundle.VerifyUnregisteredAndRemovedFromPackageCache();
 
             packageA.VerifyInstalled(false);
+        }
+
+        [RuntimeFact]
+        public void ConditionsAreLocalizedAndFormatted()
+        {
+            var bundle = this.CreateBundleInstaller("BalConditionMessages");
+
+            var logFile = bundle.Install((int)MSIExec.MSIExecReturnCode.E_WIXSTDBA_CONDITION_FAILED);
+
+            Assert.True(LogVerifier.MessageInLogFileRegex(logFile, "LAUNCH CONDITION FAILED! Cannot install"));
         }
     }
 }

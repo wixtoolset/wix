@@ -4695,6 +4695,11 @@ LExit:
             if (!fResult)
             {
                 hr = E_WIXSTDBA_CONDITION_FAILED;
+
+                // All best effort: Try to localize and try to format.
+                LocLocalizeString(m_pWixLoc, &m_sczFailedMessage);
+                BalFormatString(m_sczFailedMessage, &m_sczFailedMessage);
+
                 BalExitOnFailure(hr, "%ls", m_sczFailedMessage);
             }
         }
