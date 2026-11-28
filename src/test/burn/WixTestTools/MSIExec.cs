@@ -673,6 +673,11 @@ namespace WixTestTools
             /// The requested operation failed. A system reboot is required to roll back changes made.
             /// </summary>
             ERROR_FAIL_REBOOT_REQUIRED = 3017,
+
+            /// <summary>
+            /// The bundle failed due to a failing bal:Condition.
+            /// </summary>
+            E_WIXSTDBA_CONDITION_FAILED = -2114715647,
         }
 
         /// <summary>
