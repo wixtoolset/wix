@@ -1,0 +1,17 @@
+<!-- Copyright (c) .NET Foundation and contributors. All rights reserved. Licensed under the Microsoft Reciprocal License. See LICENSE.TXT file in the project root for full license information. -->
+
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <Bundle Name="~$(var.TestGroupName) - $(var.BundleName)" Manufacturer="ACME Inc." Version="$(var.TestVersion)" UpgradeCode="$(var.UpgradeCode)" Compressed="yes">
+    <Log Prefix="~$(var.TestGroupName)_$(var.BundleName)" />
+
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication LocalizationFile="Bundle.en-us.wxl" LicenseUrl="" Theme="hyperlinkLargeLicense" SuppressOptionsUI="yes" SuppressDowngradeFailure="yes" />
+    </BootstrapperApplication>
+
+    <bal:FailureMessage Code="1603" Message="#(loc.FailureMessage1603)" />
+
+    <Chain>
+      <MsiPackage Id="PackageA" SourceFile="$(var.WixFailWhenDeferred.TargetPath)" />
+    </Chain>
+  </Bundle>
+</Wix>

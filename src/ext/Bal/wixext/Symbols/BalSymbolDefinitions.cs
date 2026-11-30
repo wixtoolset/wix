@@ -19,6 +19,7 @@ namespace WixToolset.BootstrapperApplications
         WixStdbaOverridableVariable,
         WixPrereqOptions,
         WixBalBootstrapperApplication,
+        WixBalFailureMessage,
     }
 
     public static partial class BalSymbolDefinitions
@@ -69,6 +70,9 @@ namespace WixToolset.BootstrapperApplications
                 case BalSymbolDefinitionType.WixBalBootstrapperApplication:
                     return BalSymbolDefinitions.WixBalBootstrapperApplication;
 
+                case BalSymbolDefinitionType.WixBalFailureMessage:
+                    return BalSymbolDefinitions.WixBalFailureMessage;
+
                 default:
                     throw new ArgumentOutOfRangeException(nameof(type));
             }
@@ -87,6 +91,7 @@ namespace WixToolset.BootstrapperApplications
             WixStdbaOptions.AddTag(BurnConstants.BootstrapperApplicationDataSymbolDefinitionTag);
             WixStdbaOverridableVariable.AddTag(BurnConstants.BootstrapperApplicationDataSymbolDefinitionTag);
             WixPrereqOptions.AddTag(BurnConstants.BootstrapperApplicationDataSymbolDefinitionTag);
+            WixBalFailureMessage.AddTag(BurnConstants.BootstrapperApplicationDataSymbolDefinitionTag);
         }
     }
 }

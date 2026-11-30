@@ -83,6 +83,9 @@ namespace WixToolset.BootstrapperApplications
                         case "Condition":
                             this.ParseConditionElement(intermediate, section, element);
                             break;
+                        case "FailureMessage":
+                            this.ParseFailureMessageElement(intermediate, section, element);
+                            break;
                         case "ManagedBootstrapperApplicationPrereqInformation":
                             this.Messaging.Write(WarningMessages.DeprecatedElement(this.ParseHelper.GetSourceLineNumbers(element), element.Name.LocalName, "BootstrapperApplicationPrerequisiteInformation"));
                             this.ParseBootstrapperApplicationPrerequisiteInformationElement(intermediate, section, element);
@@ -177,8 +180,7 @@ namespace WixToolset.BootstrapperApplications
                 case "MsiPackage":
                 case "MspPackage":
                 case "MsuPackage":
-                    string packageId;
-                    if (!context.TryGetValue("PackageId", out packageId) || String.IsNullOrEmpty(packageId))
+                    if (!context.TryGetValue("PackageId", out var packageId) || String.IsNullOrEmpty(packageId))
                     {
                         this.Messaging.Write(ErrorMessages.ExpectedAttribute(sourceLineNumbers, parentElement.Name.LocalName, "Id", attribute.Name.LocalName));
                     }
@@ -452,7 +454,63 @@ namespace WixToolset.BootstrapperApplications
         }
 
         /// <summary>
-        /// Parses a Condition element for Bundles.
+        /// Parses a FailureMessage element for Bundles.
+        /// </summary>
+        /// <param name="node">The element to parse.</param>
+        private void ParseFailureMessageElement(Intermediate intermediate, IntermediateSection section, XElement node)
+        {
+            var sourceLineNumbers = this.ParseHelper.GetSourceLineNumbers(node);
+            var code = 0;
+            string message = null;
+
+            foreach (var attrib in node.Attributes())
+            {
+                if (String.IsNullOrEmpty(attrib.Name.NamespaceName) || this.Namespace == attrib.Name.Namespace)
+                {
+                    switch (attrib.Name.LocalName)
+                    {
+                        case "Code":
+                            code = this.ParseHelper.GetAttributeIntegerValue(sourceLineNumbers, attrib, 1, Int32.MaxValue);
+                            break;
+                        case "Message":
+                            message = this.ParseHelper.GetAttributeValue(sourceLineNumbers, attrib);
+                            break;
+                        default:
+                            this.ParseHelper.UnexpectedAttribute(node, attrib);
+                            break;
+                    }
+                }
+                else
+                {
+                    this.ParseHelper.ParseExtensionAttribute(this.Context.Extensions, intermediate, section, node, attrib);
+                }
+            }
+
+            this.ParseHelper.ParseForExtensionElements(this.Context.Extensions, intermediate, section, node);
+
+            // Error check the values.
+            if (0 == code)
+            {
+                this.Messaging.Write(ErrorMessages.ExpectedAttribute(sourceLineNumbers, node.Name.LocalName, "HResult"));
+            }
+
+            if (String.IsNullOrEmpty(message))
+            {
+                this.Messaging.Write(ErrorMessages.ExpectedAttribute(sourceLineNumbers, node.Name.LocalName, "Message"));
+            }
+
+            if (!this.Messaging.EncounteredError)
+            {
+                section.AddSymbol(new WixBalFailureMessageSymbol(sourceLineNumbers)
+                {
+                    Code = code,
+                    Message = message,
+                });
+            }
+        }
+
+        /// <summary>
+        /// Parses a BootstrapperApplicationPrerequisiteInformation or ManagedBootstrapperApplicationPrereqInformation element for Bundles.
         /// </summary>
         /// <param name="node">The element to parse.</param>
         private void ParseBootstrapperApplicationPrerequisiteInformationElement(Intermediate intermediate, IntermediateSection section, XElement node)

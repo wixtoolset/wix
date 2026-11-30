@@ -135,6 +135,20 @@ enum WIXSTDBA_CONTROL
 };
 
 
+typedef struct _WIXSTDBA_FAILURE_MESSAGE
+{
+    DWORD dwCode;
+    LPWSTR sczMessage;
+} WIXSTDBA_FAILURE_MESSAGE;
+
+
+typedef struct _WIXSTDBA_FAILURE_MESSAGES
+{
+    _WIXSTDBA_FAILURE_MESSAGE* rgFailureMessages;
+    DWORD cFailureMessages;
+} WIXSTDBA_FAILURE_MESSAGES;
+
+
 static HRESULT DAPI EvaluateVariableConditionCallback(
     __in_z LPCWSTR wzCondition,
     __out BOOL* pf,
@@ -2857,10 +2871,13 @@ private:
         BalExitOnFailure(hr, "Failed to load bundle information.");
 
         hr = ProcessCommandLine(&m_sczLanguage);
-        ExitOnFailure(hr, "Unknown commandline parameters.");
+        ExitOnFailure(hr, "Unknown command-line parameters.");
 
         hr = BalConditionsParseFromXml(&m_Conditions, pixdManifest, m_pWixLoc);
         BalExitOnFailure(hr, "Failed to load conditions from XML.");
+
+        hr = ParseFailureMessages(&m_FailureMessages, pixdManifest);
+        BalExitOnFailure(hr, "Failed to load failure messages from XML.");
 
         hr = LoadBAFunctions(pixdManifest, pCommand);
         BalExitOnFailure(hr, "Failed to load bootstrapper functions.");
@@ -2937,6 +2954,8 @@ private:
 
         hr = LoadTheme(sczModulePath, m_sczLanguage);
         ExitOnFailure(hr, "Failed to load theme.");
+
+
 
     LExit:
         ReleaseStr(sczModulePath);
@@ -3207,6 +3226,62 @@ private:
         return hr;
     }
 
+
+    HRESULT ParseFailureMessages(
+        __in WIXSTDBA_FAILURE_MESSAGES* pFailureMessages,
+        __in IXMLDOMDocument* pixdManifest
+    )
+    {
+        HRESULT hr = S_OK;
+        IXMLDOMNodeList* pNodeList = NULL;
+        IXMLDOMNode* pNode = NULL;
+        WIXSTDBA_FAILURE_MESSAGE* prgFailureMessages = NULL;
+        DWORD cFailureMessages = 0;
+
+        hr = XmlSelectNodes(pixdManifest, L"/BootstrapperApplicationData/WixBalFailureMessage", &pNodeList);
+        ExitOnFailure(hr, "Failed to select all failure messages.");
+
+        hr = pNodeList->get_length(reinterpret_cast<long*>(&cFailureMessages));
+        ExitOnFailure(hr, "Failed to get the failure message count.");
+
+        if (!cFailureMessages)
+        {
+            ExitFunction();
+        }
+
+        prgFailureMessages = static_cast<WIXSTDBA_FAILURE_MESSAGE*>(MemAlloc(sizeof(WIXSTDBA_FAILURE_MESSAGE) * cFailureMessages, TRUE));
+        ExitOnNull(prgFailureMessages, hr, E_OUTOFMEMORY, "Failed to allocate memory for failure messages.");
+
+        DWORD iFailureMessage = 0;
+        while (S_OK == (hr = XmlNextElement(pNodeList, &pNode, NULL)))
+        {
+            hr = XmlGetAttributeNumber(pNode, L"Code", &prgFailureMessages[iFailureMessage].dwCode);
+            ExitOnRequiredXmlQueryFailure(hr, "Failed to get error code for failure message.");
+
+            hr = XmlGetAttributeEx(pNode, L"Message", &prgFailureMessages[iFailureMessage].sczMessage);
+            ExitOnRequiredXmlQueryFailure(hr, "Failed to get message for failure message.");
+
+            ++iFailureMessage;
+            ReleaseNullObject(pNode);
+        }
+        ExitOnFailure(hr, "Failed to parse all condition elements.");
+
+        if (S_FALSE == hr)
+        {
+            hr = S_OK;
+        }
+
+        pFailureMessages->cFailureMessages = cFailureMessages;
+        pFailureMessages->rgFailureMessages = prgFailureMessages;
+        prgFailureMessages = NULL;
+
+    LExit:
+        ReleaseMem(prgFailureMessages);
+        ReleaseObject(pNode);
+        ReleaseObject(pNodeList);
+
+        return hr;
+    }
 
     HRESULT ParseBootstrapperApplicationDataFromXml(
         __in IXMLDOMDocument* pixdManifest
@@ -3934,8 +4009,6 @@ private:
         WIXSTDBA_STATE stateOld = m_state;
         DWORD dwOldPageId = 0;
         DWORD dwNewPageId = 0;
-        LPWSTR sczText = NULL;
-        LPWSTR sczUnformattedText = NULL;
         LPWSTR sczControlState = NULL;
         LPWSTR sczControlName = NULL;
 
@@ -4007,65 +4080,14 @@ private:
                 else if (m_rgdwPageIds[WIXSTDBA_PAGE_FAILURE] == dwNewPageId) // on the "Failure" page, show error message and check if the restart button should be enabled.
                 {
                     BOOL fShowLogLink = (m_Bundle.sczLogVariable && *m_Bundle.sczLogVariable); // if there is a log file variable then we'll assume the log file exists.
-                    BOOL fShowErrorMessage = FALSE;
+                    BOOL fShowErrorMessage = FAILED(m_hrFinal);
                     BOOL fEnableRestartButton = FALSE;
 
                     ThemeControlElevates(m_pControlFailureRestartButton, m_fRestartRequiresElevation);
 
                     if (FAILED(m_hrFinal))
                     {
-                        // If we know the failure message, use that.
-                        if (m_sczFailedMessage && *m_sczFailedMessage)
-                        {
-                            StrAllocString(&sczUnformattedText, m_sczFailedMessage, 0);
-                        }
-                        else if (E_PREREQBA_INFINITE_LOOP == m_hrFinal)
-                        {
-                            HRESULT hr = StrAllocString(&sczUnformattedText, L"#(loc.PREREQBAINFINITELOOPErrorMessage)", 0);
-                            if (FAILED(hr))
-                            {
-                                BalLogError(hr, "Failed to initialize PREREQBAINFINITELOOPErrorMessage loc identifier.");
-                            }
-                            else
-                            {
-                                hr = LocLocalizeString(m_pWixLoc, &sczUnformattedText);
-                                if (FAILED(hr))
-                                {
-                                    BalLogError(hr, "Failed to localize PREREQBAINFINITELOOPErrorMessage: %ls", sczUnformattedText);
-                                    ReleaseNullStr(sczUnformattedText);
-                                }
-                            }
-                        }
-                        else // try to get the error message from the error code.
-                        {
-                            StrAllocFromError(&sczUnformattedText, m_hrFinal, NULL);
-                            if (!sczUnformattedText || !*sczUnformattedText)
-                            {
-                                StrAllocFromError(&sczUnformattedText, E_FAIL, NULL);
-                            }
-                        }
-
-                        if (E_WIXSTDBA_CONDITION_FAILED == m_hrFinal)
-                        {
-                            if (sczUnformattedText)
-                            {
-                                StrAllocString(&sczText, sczUnformattedText, 0);
-                            }
-                        }
-                        else if (E_PREREQBA_INFINITE_LOOP == m_hrFinal)
-                        {
-                            if (sczUnformattedText)
-                            {
-                                BalFormatString(sczUnformattedText, &sczText);
-                            }
-                        }
-                        else
-                        {
-                            StrAllocFormatted(&sczText, L"0x%08x - %ls", m_hrFinal, sczUnformattedText);
-                        }
-
-                        ThemeSetTextControl(m_pControlFailureMessageText, sczText);
-                        fShowErrorMessage = TRUE;
+                        InitializeFailurePage();
                     }
 
                     if (m_fShouldRestart)
@@ -4101,10 +4123,91 @@ private:
             }
         }
 
-        ReleaseStr(sczText);
-        ReleaseStr(sczUnformattedText);
         ReleaseStr(sczControlState);
         ReleaseStr(sczControlName);
+    }
+
+    void InitializeFailurePage()
+    {
+        LPWSTR sczText = NULL;
+        LPWSTR sczUnformattedText = NULL;
+
+        // If we know the failure message, use that.
+        if (m_sczFailedMessage && *m_sczFailedMessage)
+        {
+            StrAllocString(&sczUnformattedText, m_sczFailedMessage, 0);
+        }
+        else if (E_PREREQBA_INFINITE_LOOP == m_hrFinal)
+        {
+            HRESULT hr = StrAllocString(&sczUnformattedText, L"#(loc.PREREQBAINFINITELOOPErrorMessage)", 0);
+            if (FAILED(hr))
+            {
+                BalLogError(hr, "Failed to initialize PREREQBAINFINITELOOPErrorMessage loc identifier.");
+            }
+            else
+            {
+                hr = LocLocalizeString(m_pWixLoc, &sczUnformattedText);
+                if (FAILED(hr))
+                {
+                    BalLogError(hr, "Failed to localize PREREQBAINFINITELOOPErrorMessage: %ls", sczUnformattedText);
+                    ReleaseNullStr(sczUnformattedText);
+                }
+            }
+        }
+        else
+        {
+            // First find a matching failure message, if one is available.
+            // Else try to get the system error message from the error code.
+            for (DWORD i = 0; i < m_FailureMessages.cFailureMessages; ++i)
+            {
+                WIXSTDBA_FAILURE_MESSAGE* pMessage = &m_FailureMessages.rgFailureMessages[i];
+                if (HRESULT_CODE(m_hrFinal) == static_cast<HRESULT>(pMessage->dwCode))
+                {
+                    // All best effort: Try to localize and try to format.
+                    StrAllocString(&sczText, pMessage->sczMessage, 0);
+                    LocLocalizeString(m_pWixLoc, &sczText);
+                    BalFormatString(sczText, &sczText);
+
+                    break;
+                }
+            }
+
+            if (!sczText)
+            {
+                StrAllocFromError(&sczUnformattedText, m_hrFinal, NULL);
+                if (!sczUnformattedText || !*sczUnformattedText)
+                {
+                    StrAllocFromError(&sczUnformattedText, E_FAIL, NULL);
+                }
+            }
+        }
+
+        if (!sczText)
+        {
+            if (E_WIXSTDBA_CONDITION_FAILED == m_hrFinal)
+            {
+                if (sczUnformattedText)
+                {
+                    StrAllocString(&sczText, sczUnformattedText, 0);
+                }
+            }
+            else if (E_PREREQBA_INFINITE_LOOP == m_hrFinal)
+            {
+                if (sczUnformattedText)
+                {
+                    BalFormatString(sczUnformattedText, &sczText);
+                }
+            }
+            else
+            {
+                StrAllocFormatted(&sczText, L"0x%08x - %ls", m_hrFinal, sczUnformattedText);
+            }
+        }
+
+        ThemeSetTextControl(m_pControlFailureMessageText, sczText);
+
+        ReleaseStr(sczText);
+        ReleaseStr(sczUnformattedText);
     }
 
 
@@ -4869,7 +4972,8 @@ public:
 
         m_pWixLoc = NULL;
         m_Bundle = { };
-        m_Conditions = { };
+        m_Conditions = {};
+        m_FailureMessages = { };
         m_sczConfirmCloseMessage = NULL;
         m_sczFailedMessage = NULL;
 
@@ -5130,6 +5234,11 @@ public:
         AssertSz(!m_pTaskbarList, "Taskbar should have been released before destructor.");
         AssertSz(!m_pTheme, "Theme should have been released before destructor.");
 
+        for (DWORD i = 0; i < m_FailureMessages.cFailureMessages; ++i)
+        {
+            ReleaseStr(m_FailureMessages.rgFailureMessages[i].sczMessage);
+        }
+
         ::DeleteCriticalSection(&m_csShowingInternalUiThisPackage);
         ReleaseStr(m_sczFailedMessage);
         ReleaseStr(m_sczConfirmCloseMessage);
@@ -5161,6 +5270,7 @@ private:
     WIX_LOCALIZATION* m_pWixLoc;
     BAL_INFO_BUNDLE m_Bundle;
     BAL_CONDITIONS m_Conditions;
+    WIXSTDBA_FAILURE_MESSAGES m_FailureMessages;
     LPWSTR m_sczFailedMessage;
     LPWSTR m_sczConfirmCloseMessage;
 

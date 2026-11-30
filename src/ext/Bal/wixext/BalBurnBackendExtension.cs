@@ -29,6 +29,7 @@ namespace WixToolset.BootstrapperApplications
             BalSymbolDefinitions.WixStdbaOptions,
             BalSymbolDefinitions.WixStdbaOverridableVariable,
             BalSymbolDefinitions.WixPrereqOptions,
+            BalSymbolDefinitions.WixBalFailureMessage,
         };
 
         protected override IReadOnlyCollection<IntermediateSymbolDefinition> SymbolDefinitions => BurnSymbolDefinitions;
