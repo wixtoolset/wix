@@ -1,0 +1,45 @@
+<element name="FailureMessage">
+    <annotation>
+      <documentation>
+        Custom messages shown when bundle action fails.
+      </documentation>
+      <appinfo>
+        <parent namespace="http://wixtoolset.org/schemas/v4/wxs" ref="Bundle" />
+        <parent namespace="http://wixtoolset.org/schemas/v4/wxs" ref="Fragment" />
+      </appinfo>
+    </annotation>
+    <complexType>
+      <choice minOccurs="0" maxOccurs="unbounded">
+        <any namespace="##other" processContents="lax">
+          <annotation>
+            <documentation>
+              Extensibility point in the WiX XML Schema. Schema extensions can register additional
+              elements at this point in the schema.
+            </documentation>
+          </annotation>
+        </any>
+      </choice>
+      <attribute name="Code" type="xs:integer" use="required">
+        <annotation>
+          <documentation>
+            The error code for the accompanying message.
+          </documentation>
+        </annotation>
+      </attribute>
+      <attribute name="Message" type="xs:string" use="required">
+        <annotation>
+          <documentation>
+            The localized and formatted text to display on the failure page when the bundle fails.
+          </documentation>
+        </annotation>
+      </attribute>
+      <anyAttribute namespace="##other" processContents="lax">
+        <annotation>
+          <documentation>
+            Extensibility point in the WiX XML Schema. Schema extensions can register additional
+            attributes at this point in the schema.
+          </documentation>
+        </annotation>
+      </anyAttribute>
+    </complexType>
+  </element>

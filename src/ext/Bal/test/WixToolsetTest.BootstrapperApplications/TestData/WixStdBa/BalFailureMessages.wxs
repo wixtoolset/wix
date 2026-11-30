@@ -1,0 +1,16 @@
+<!-- Copyright (c) .NET Foundation and contributors. All rights reserved. Licensed under the Microsoft Reciprocal License. See LICENSE.TXT file in the project root for full license information. -->
+
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <Bundle Name="BalFailureMessages" Manufacturer="ACME Inc." Version="1.0" UpgradeCode="{AE555C7B-00E4-45F9-81A7-8EC99F0C9ACC}" Compressed="yes">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication LicenseUrl="" Theme="hyperlinkLargeLicense" />
+    </BootstrapperApplication>
+
+    <bal:FailureMessage Code="1603" Message="#(loc.FailureMessage1603)" />
+    <bal:FailureMessage Code="1602" Message="#(loc.FailureMessage1602)" />
+
+    <Chain>
+      <MsiPackage Id="PackageA" SourceFile="test.msi" />
+    </Chain>
+  </Bundle>
+</Wix>

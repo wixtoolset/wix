@@ -18,6 +18,47 @@ namespace WixToolsetTest.BootstrapperApplications
     public class BalExtensionFixture
     {
         [TestMethod]
+        public void CanBuildUsingFailureMessages()
+        {
+            using (var fs = new DisposableFileSystem())
+            {
+                var sourceFolder = TestData.Get(@"TestData", "WixStdBa");
+                var baseFolder = fs.GetFolder();
+                var outputFolder = Path.Combine(baseFolder, "bin");
+                var bundleFile = Path.Combine(outputFolder, "test.exe");
+                var dataFolder = Path.Combine(sourceFolder, "Data");
+                var intermediateFolder = Path.Combine(baseFolder, "obj");
+                var baFolderPath = Path.Combine(baseFolder, "ba");
+                var extractFolderPath = Path.Combine(baseFolder, "extract");
+
+                var bundleResult = WixRunner.Execute(
+                [
+                    "build",
+                    Path.Combine(sourceFolder, "BalFailureMessages.wxs"),
+                    "-ext", TestData.Get(@"WixToolset.BootstrapperApplications.wixext.dll"),
+                    "-intermediateFolder", intermediateFolder,
+                    "-bindpath", dataFolder,
+                    "-o", bundleFile,
+                ]);
+                bundleResult.AssertSuccess();
+
+                Assert.IsTrue(File.Exists(bundleFile));
+
+                var extractResult = BundleExtractor.ExtractBAContainer(null, bundleFile, baFolderPath, extractFolderPath);
+                extractResult.AssertSuccess();
+
+                var balPackageInfos = extractResult.GetBADataTestXmlLines("/ba:BootstrapperApplicationData/ba:WixBalFailureMessage").Order().ToArray();
+                WixAssert.CompareLineByLine(
+                [
+                    "<WixBalFailureMessage Code='1602' Message='#(loc.FailureMessage1602)' />",
+                    "<WixBalFailureMessage Code='1603' Message='#(loc.FailureMessage1603)' />",
+                ], balPackageInfos);
+
+                Assert.IsTrue(File.Exists(Path.Combine(baFolderPath, "thm.wxl")));
+            }
+        }
+
+        [TestMethod]
         public void CanBuildUsingDisplayInternalUICondition()
         {
             using (var fs = new DisposableFileSystem())
