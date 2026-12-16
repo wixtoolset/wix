@@ -2,8 +2,10 @@
 
 namespace WixToolsetTest.CoreIntegration
 {
+    using System;
     using System.IO;
     using System.Linq;
+    using System.Runtime.InteropServices;
     using WixInternal.Core.TestPackage;
     using WixInternal.TestSupport;
     using WixToolset.Data;
@@ -19,7 +21,20 @@ namespace WixToolsetTest.CoreIntegration
 
             using (var fs = new DisposableFileSystem())
             {
-                var folder = fs.GetFolder();
+                var folder = fs.GetFolder(create: true);
+
+                // In a bit of a twist, WiX's long-path support relies on 8.3 short file names. As
+                // [Raymond Chen suggests](https://devblogs.microsoft.com/oldnewthing/20181004-00/?p=99895),
+                // not all file systems support 8.3 names. That includes ReFS, the file system used by 
+                // Dev Drives. But even on NTFS, they can be disabled. So skip the test if the file system 
+                // doesn't support 8.3 names. We determine that by checking that the test folder (already 
+                // >8.3) is returned as-is from GetShortPathNameW (accounting for the terminating null),
+                // instead of a shorter name.
+                var shortLength = GetShortPathNameW(folder, null, 260);
+                if (folder.Length <= shortLength)
+                {
+                    return;
+                }
 
                 while (folder.Length < 500)
                 {
@@ -48,17 +63,6 @@ namespace WixToolsetTest.CoreIntegration
                     "-intermediateFolder", intermediateFolder,
                     "-o", outputPath,
                 ]);
-
-                var driveInfo = new DriveInfo(outputPath.Substring(0, 2));
-                if (driveInfo.DriveFormat.Equals("ReFS", System.StringComparison.OrdinalIgnoreCase))
-                {
-                    // In a bit of a twist, WiX's long-path support relies on 8.3 short file names. As
-                    // [Raymond Chen suggests](https://devblogs.microsoft.com/oldnewthing/20181004-00/?p=99895),
-                    // not all file systems support 8.3 names. That includes ReFS, the file system used
-                    // by Dev Drives. So pass the test if the failure is due to ReFS.
-
-                    return;
-                }
 
                 result.AssertSuccess();
 
@@ -97,5 +101,8 @@ namespace WixToolsetTest.CoreIntegration
                 CopyDirectory(subFolder, targetSubFolder);
             }
         }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern uint GetShortPathNameW(string lpszLongPath, char[] lpszShortPath, int cchBuffer);
     }
 }
