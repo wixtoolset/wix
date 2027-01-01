@@ -7,9 +7,9 @@ This WiX Extension provides support for configuring various parts of Windows.
 
 ## Open Source Maintenance Fee
 
-To ensure the long-term sustainability of this project, users of this package who generate revenue must pay an [Open Source Maintenance Fee][osmf]. While the source code is freely available under the terms of the [LICENSE][license], this package and other aspects of the project require [adherence to the Open Source Maintenance Fee EULA][eula].
+To ensure the long-term sustainability of this project, users of this package with at least US$10,000 in annual gross revenue must pay an [Open Source Maintenance Fee][osmf]. While the source code is freely available under the terms of the [LICENSE][license], this package and other aspects of the project require [adherence to the Open Source Maintenance Fee EULA][eula].
 
-To pay the Maintenance Fee, [become a Sponsor](https://github.com/sponsors/wixtoolset).
+To pay the Maintenance Fee, [pay FireGiant directly or sponsor WiX on GitHub](https://wixtoolset.org/osmf/).
 
 
 ## Getting started

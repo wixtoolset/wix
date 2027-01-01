@@ -17,9 +17,9 @@ If you're new to WiX, check out our [Quick Start](https://docs.firegiant.com/qui
 
 To ensure the long-term sustainability of this project, use of the WiX Toolset requires an [Open Source Maintenance Fee](https://opensourcemaintenancefee.org). While the source code is freely available under the terms of the [LICENSE](./LICENSE.TXT), all other aspects of the project--including opening or commenting on issues, participating in discussions and downloading releases--require [adherence to the Maintenance Fee](./OSMFEULA.txt).
 
-In short, if you use this project to generate revenue, the [Maintenance Fee is required](./OSMFEULA.txt).
+If you use the project's binary releases and have at least US$10,000 in annual gross revenue, you owe the Maintenance Fee.
 
-To pay the Maintenance Fee, [become a Sponsor](https://github.com/sponsors/wixtoolset).
+To pay the Maintenance Fee, [pay FireGiant directly or sponsor WiX on GitHub](https://wixtoolset.org/osmf/).
 
 
 ## Developing WiX
